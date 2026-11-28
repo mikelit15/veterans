@@ -1,47 +1,21 @@
 # Veteran Grave Registration Card Processor
 
-These Python tools help records staff turn scanned grave registration cards into an Excel index. The OCR program sends a card to a custom Azure model, cleans fields such as names and service branches, and links the workbook row to a PDF. An operator can use that link to compare the transcription with the card.
-
-## Try a cleaning rule locally
-
-The war and service-branch rules run with Python 3 alone. From the repository root, open a Python session in the rules directory.
-
-```sh
-cd microsoftOCR
-python
-```
-
-```python
-from warRule import warRule
-from branchRule import branchRule
-
-print(warRule("WWII", ""))
-fields = []
-branchRule(fields, "USN", "")
-print(fields)
-```
+These Python tools turn scanned veteran grave registration cards into a searchable Excel index. A record keeps its link to the card, so staff can check a name, service branch or date against the scanned entry. The batch processor works through one cemetery and surname initial at a time.
 
 ![Python session showing WWII normalized to World War 2 and USN recorded alongside the standardized branch Navy.](docs/screenshots/cleaning-rules.png)
 
-*The branch rule appends both the original text and the standardized branch to the list. The war rule returns a string.*
+## From a card to an index entry
 
-## Process a batch at a configured site
+The [batch processor](microsoftOCR/microsoftOCR.py) sends documents to a custom Azure Document Intelligence model. The model returns named fields and their positions on the page. Local rules interpret the result before it goes into Excel. For example, the branch rule keeps `USN` as the source value and adds `Navy` as its standardized value. The war rule turns `WWII` into `World War 2`. [Branch rule](microsoftOCR/branchRule.py) · [War rule](microsoftOCR/warRule.py) · [Name rule](microsoftOCR/nameRule.py) · [Date rule](microsoftOCR/dateRule.py)
 
-The [batch entry point](microsoftOCR/microsoftOCR.py) targets a Windows network share and an existing workbook. The repository contains the processing code. The registration cards, workbook, and trained model come from the operating site.
+The processor uses OCR coordinates to mask a region on page one and appends the original second page. It writes a **PDF Image** link in column O of `Veterans.xlsx`. Both pages need review before a copy leaves the office.
 
-1. Work on a copy of the site's directory tree and workbook. Configure the share paths used for input and redacted output. The processor expects `Veterans.xlsx`, a `Cemetery` directory with cemetery and letter subfolders, and the corresponding `Cemetery - Redacted` directories. It handles `Jewish` and `Misc` as groups of sub-cemeteries. Keep the original numbering and any paired `a` and `b` filenames.
-2. Set `VISION_ENDPOINT` and `VISION_KEY` for an authorized Azure Document Intelligence resource. The code requests custom model `Test2.4n` and looks up fields including `Serial No.`. A replacement model needs matching field names and page geometry.
-3. Use a Python environment that supports the source's nested f-strings (Python 3.12 or later). For the batch processor, install its imports with the command below. The optional desktop tools use PyQt6 and `pyqtdarktheme` (`qdarktheme` on import). The duplicate checker also uses pandas and NumPy.
+## Tools and companion programs
 
-   ```sh
-   python -m pip install azure-ai-formrecognizer openpyxl PyPDF2 PyMuPDF opencv-python reportlab Pillow nameparser fuzzywuzzy dateparser
-   ```
+The Azure Form Recognizer Python SDK sends a card to the site's `Test2.4n` model. `openpyxl` writes spreadsheet rows and hyperlinks. PyMuPDF and PyPDF2 handle the card pages. A [PyQt6 interface](microsoftOCR/GUI.py) provides cemetery selection and pause, resume and stop controls. Its source calls differ from the current batch function signatures, so the batch entry point is the direct route from a checkout.
 
-4. In the `microsoftOCR` directory, call the batch function with a cemetery and letter that exist in the test copy. For example, `python -c "import microsoftOCR as m; m.runMain(False, 'Evergreen', 'W')"` processes the configured Evergreen/W folder. The batch writes workbook rows and adds a **PDF Image** link in column O. It can retry a failing folder repeatedly, so inspect recurring console errors before continuing.
-5. Compare each output row and linked PDF with its source. The redaction step masks a region on the first page using OCR coordinates, then appends the original second page. Inspect both pages before releasing a copy.
+The [maintenance interface](utilities/GUI.py) and [batch cleaner](utilities/multiCleaner.py) organize files and update workbook links. The [duplicate checker](utilities/duplicates.py) uses workbook fields to find records for staff review. [Test scripts](testFiles/) and [earlier OCR approaches](prevVersions/) preserve the project's development history.
 
-## Desktop and maintenance tools
+## Try a rule
 
-- The [OCR desktop interface](microsoftOCR/GUI.py) takes a cemetery and a letter, and provides pause, resume, and stop controls. When using an installed build, press **Stop Code** and allow it to finish before closing. The checked-in GUI calls some processor functions with fewer arguments than their current definitions require, and expects a packaged `_internal/veteranData` directory. Use the batch entry point for a source-based installation.
-- The [maintenance interface](utilities/GUI.py) and [batch cleaner](utilities/multiCleaner.py) organize files and update workbook links. Run them on a copy first because they rename or remove files. The [duplicate checker](utilities/duplicates.py) reads workbook fields to identify records for review.
-- The [name](microsoftOCR/nameRule.py), [date](microsoftOCR/dateRule.py), [war](microsoftOCR/warRule.py), and [branch](microsoftOCR/branchRule.py) rules can be inspected separately. The [test scripts](testFiles/) and [earlier OCR approaches](prevVersions/) retain examples of the project's development. Validate changes using representative cards approved for testing and review their privacy impact before deployment.
+From `microsoftOCR`, run `python -c "from warRule import warRule; print(warRule('WWII', ''))"`. This prints `World War 2` without sending a card to Azure. A full batch requires the site workbook, scan directories and an authorized Azure resource with matching model fields. [Batch prerequisites and workbook layout](https://github.com/mikelit15/veterans/blob/d4768f8d630f69916f0ab22754f70cd122439d01/README.md)
