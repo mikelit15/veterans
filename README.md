@@ -16,6 +16,14 @@ A source card can have a numbered filename on its own or belong to an `a`/`b` pa
 
 The model extracts named areas for the veteran, next of kin, birth, death, burial, cemetery, war record and service branch. The name rule strips parenthetical text and handles suffixes and common multipart surname prefixes. Date rules distinguish full dates from year-only information. The redaction code uses the serial-number or name position to locate the mask, draws a filled rectangle on the first-page image with OpenCV, and rebuilds the PDF before attaching the original second page. The masking coordinates depend on the card layout. [Extraction, merge and redaction](microsoftOCR/microsoftOCR.py)
 
+## A merge that needs a reader
+
+Suppose one card yields `Brook, Alec` and its companion yields `Brooke, Alex`. The second card fills in a missing service field. Running those two sets of invented fields through the workbook writer produced record 41, with surname **Brooke** and given name **Alec**. The longer surname came from the second reading. The given names had equal lengths, so the first reading won. The writer made that decision independently in each column. No single source card contained the final name.
+
+![Two invented card readings and the values the project's merge routine actually wrote to the worksheet.](docs/screenshots/paired-card-fields.png)
+
+The row received the ordinary orange merged-record fill. Both readings agreed with the selected cemetery and surname initial, and the supplied years triggered no date warning. A reviewer resolving the given name would still need the images. The color tells them which checks fired. The two readings and the PDF provide the evidence for the spelling. [Merge and highlighting routines](microsoftOCR/microsoftOCR.py)
+
 ## What staff review in the workbook
 
 The processor highlights rows that need a closer look. Examples include a missing death year, a cemetery that differs from the folder, a surname that does not agree with the expected initial, or a date adjusted using a war-related rule. Paired records have their own highlighting for merged entries. The source PDF link lets a reviewer resolve conflicting text by reading the original entry.
