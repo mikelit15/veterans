@@ -8,7 +8,19 @@ These Python tools turn scanned veteran grave registration cards into a searchab
 
 The [batch processor](microsoftOCR/microsoftOCR.py) sends documents to a custom Azure Document Intelligence model. The model returns named fields and their positions on the page. Local rules interpret the result before it goes into Excel. For example, the branch rule keeps `USN` as the source value and adds `Navy` as its standardized value. The war rule turns `WWII` into `World War 2`. [Branch rule](microsoftOCR/branchRule.py) · [War rule](microsoftOCR/warRule.py) · [Name rule](microsoftOCR/nameRule.py) · [Date rule](microsoftOCR/dateRule.py)
 
-The processor uses OCR coordinates to mask a region on page one and appends the original second page. It writes a **PDF Image** link in column O of `Veterans.xlsx`. Both pages need review before a copy leaves the office.
+The processor uses OCR coordinates to mask a region on page one and appends the original second page. It writes a **PDF Image** link in column O of `Veterans.xlsx`. Staff can follow that link and inspect both pages before releasing a copy.
+
+## How paired cards become one row
+
+A source card can have a numbered filename on its own or belong to an `a`/`b` pair. The batch uses the cemetery, initial and file numbering to associate the scan with a workbook row. For paired cards, it reads both versions and compares corresponding fields. The merge keeps whichever value has the longer string representation. Blank fields on one card can therefore be filled from the other, but a longer transcription error can also win. The program combines the paired PDFs and points the row to the combined redacted copy.
+
+The model extracts named areas for the veteran, next of kin, birth, death, burial, cemetery, war record and service branch. The name rule strips parenthetical text and handles suffixes and common multipart surname prefixes. Date rules distinguish full dates from year-only information. The redaction code uses the serial-number or name position to locate the mask, draws a filled rectangle on the first-page image with OpenCV, and rebuilds the PDF before attaching the original second page. The masking coordinates depend on the card layout. [Extraction, merge and redaction](microsoftOCR/microsoftOCR.py)
+
+## What staff review in the workbook
+
+The processor highlights rows that need a closer look. Examples include a missing death year, a cemetery that differs from the folder, a surname that does not agree with the expected initial, or a date adjusted using a war-related rule. Paired records have their own highlighting for merged entries. The source PDF link lets a reviewer resolve conflicting text by reading the original entry.
+
+The duplicate checker works across workbook sheets. It first groups by last name, first name and death year. When every candidate in a group has a birth year, that year must also match. If one birth year is missing, it keeps the group together for review. Its output identifies the sheet and record ID, which lets staff find possible duplicates without deleting either row. [Duplicate criteria](utilities/duplicates.py)
 
 ## Tools and companion programs
 
